@@ -27,6 +27,21 @@ pricing/docs before relying on them, and never promise permanence.
   CSV + full JSON backup exports. Import is capped at 5,000 rows / 1 MB and
   export at 10,000 rows to stay comfortably inside limits.
 
+## Google search providers (user’s own keys, verified Dec 2026)
+
+- **Google Custom Search JSON API** (official docs,
+  developers.google.com/custom-search/v1/overview): closed to new
+  customers; pricing for **existing** customers until discontinuation on
+  January 1, 2027 — 100 queries/day free, then $5 per 1,000 queries, up to
+  10,000/day. A new user cannot newly enable this API; the in-app Google
+  provider serves users who already have an enabled key + Search Engine ID.
+- **Serper (Google results)**: official site offers 2,500 free queries with
+  no credit card for new accounts; prepaid top-ups afterwards
+  (e.g. $50 / 50k queries at time of writing). Verify current pricing and
+  free-credit expiry in the Serper dashboard.
+- Either way the key lives only in the user’s browser and their quota is
+  their own; the app surfaces HTTP 429/quota responses as job warnings.
+
 ## Future server profile (not deployed)
 
 Before selecting any of these, record: free quota and what consumes it,

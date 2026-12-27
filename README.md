@@ -13,11 +13,14 @@ honestly — `Unknown` stays `Unknown` until real evidence exists.
 > - ✅ Demo mode with synthetic, visibly badged records (`Demo · …`, `DEMO`
 >   badge, `is_demo=1` in exports). Demo records never mix into real results
 >   unless you turn on “Show demo records”.
-> - ⚠️ Live keyword search is **not** faked: no permitted search provider is
->   configured in this static build, so the keyword tab is disabled with an
->   explanation and the provider returns zero candidates plus a warning.
->   See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) for how to add one
->   server-side.
+> - ✅ Live keyword search works with **your own** free search key, added in
+>   Settings and stored only in your browser: Google Programmable Search
+>   (official Google API — for existing Google customers; Google closed the
+>   API to new customers until its Jan 1, 2027 discontinuation) or Google
+>   results via Serper (2,500 free queries, no credit card — the path that
+>   works for new users today). Without a key, keyword search stays disabled
+>   with an explanation instead of inventing results. Details:
+>   [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 > - ⚠️ Data lives in your browser’s local storage on this device. There is no
 >   server database, account, or sync in the static deployment. Export CSV /
 >   JSON backups from Settings.

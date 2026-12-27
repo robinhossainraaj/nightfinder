@@ -67,7 +67,7 @@ pure filter/sort module; both are designed to be lifted server-side.
 | `src/lib/filters.ts` | Record filtering (Unknown-safe), sorting, pagination |
 | `src/lib/evidence.ts` | Evidence validation rules, status derivation, staleness |
 | `src/lib/csv.ts` | Formula-safe CSV export, RFC-4180-ish import parser |
-| `src/lib/providers.ts` | Provider interface + import / CSV / demo / unconfigured providers |
+| `src/lib/providers.ts` | Provider interface + import / CSV / demo / Google BYOK / Serper BYOK providers (keys in browser storage only) |
 | `src/lib/demo-data.ts` | Synthetic fixtures (labeled, demo-only) |
 | `src/lib/store.ts` | Store operations, job engine, persistence adapters, stats |
 | `src/components/*` | Views: Overview, Discover, Results, Detail drawer, History, Collections, Sources, Settings |

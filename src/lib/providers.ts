@@ -133,35 +133,252 @@ export const demoProvider: DiscoveryProvider = {
   },
 };
 
+/* ------------------------------------------------------------------ */
+/* Bring-your-own-key search providers (Google).                        */
+/* Keys are entered by the user in Settings and stored ONLY in their   */
+/* own browser local storage — never in this repo, never in the bundle, */
+/* never in JSON backups. Requests go directly from the browser to     */
+/* the provider. Without a key the provider is simply not configured   */
+/* and returns no candidates plus an explicit warning.                 */
+/* ------------------------------------------------------------------ */
+
+export interface GoogleConfig {
+  apiKey: string;
+  cx: string;
+}
+
+export interface SerperConfig {
+  apiKey: string;
+}
+
+export const GOOGLE_STORAGE_KEY = 'nightfinder.google';
+export const SERPER_STORAGE_KEY = 'nightfinder.serper';
+
+function readStoredJson<T>(key: string): T | null {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls) return null;
+    const raw = ls.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredJson(key: string, value: unknown): void {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls) return;
+    if (value === null) ls.removeItem(key);
+    else ls.setItem(key, JSON.stringify(value));
+  } catch {
+    /* private mode / quota: config simply will not persist */
+  }
+}
+
+export function loadGoogleConfig(): GoogleConfig | null {
+  const parsed = readStoredJson<GoogleConfig>(GOOGLE_STORAGE_KEY);
+  if (!parsed || typeof parsed.apiKey !== 'string' || typeof parsed.cx !== 'string') return null;
+  if (!parsed.apiKey.trim() || !parsed.cx.trim()) return null;
+  return { apiKey: parsed.apiKey.trim(), cx: parsed.cx.trim() };
+}
+
+export function saveGoogleConfig(config: GoogleConfig | null): void {
+  writeStoredJson(GOOGLE_STORAGE_KEY, config ? { apiKey: config.apiKey.trim(), cx: config.cx.trim() } : null);
+}
+
+export function loadSerperConfig(): SerperConfig | null {
+  const parsed = readStoredJson<SerperConfig>(SERPER_STORAGE_KEY);
+  if (!parsed || typeof parsed.apiKey !== 'string' || !parsed.apiKey.trim()) return null;
+  return { apiKey: parsed.apiKey.trim() };
+}
+
+export function saveSerperConfig(config: SerperConfig | null): void {
+  writeStoredJson(SERPER_STORAGE_KEY, config ? { apiKey: config.apiKey.trim() } : null);
+}
+
+export type FetchFn = (
+  url: string,
+  init?: RequestInit,
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+
+const defaultFetch: FetchFn = (url, init) => fetch(url, init);
+
+function withTimeoutSignal(ms: number): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
+export interface GoogleProviderDeps {
+  getConfig?: () => GoogleConfig | null;
+  fetchFn?: FetchFn;
+}
+
 /**
- * Placeholder for a future permitted web-search provider. It is NOT configured
- * in this static build: it returns no candidates and an explicit warning
- * instead of fabricating results. To enable live keyword discovery, implement
- * this interface on a server you control using a provider whose terms permit
- * the use, keep the key server-side, and point the UI at that endpoint.
- * See docs/DATA_SOURCES.md.
+ * Official Google Custom Search JSON API (Programmable Search Engine).
+ * NOTE (verified against Google's official overview, Dec 2026): this API is
+ * closed to NEW customers and existing customers only until its
+ * discontinuation on January 1, 2027 (100 free queries/day, then $5/1,000
+ * up to 10k/day). It works today only with an already-enabled API key + cx.
  */
-export const externalSearchProvider: DiscoveryProvider = {
-  key: 'web-search',
-  displayName: 'Web search provider',
-  description: 'Keyword discovery through a permitted search API. Not configured in this build.',
-  termsNote: 'Requires a server-side adapter and a provider whose terms permit this use. See docs/DATA_SOURCES.md.',
-  isConfigured: () => false,
-  async search() {
-    return {
-      candidates: [],
-      warnings: [
-        'Web search provider is not configured. No live keyword search was run and no results were invented. Import URLs or use demo mode instead.',
-      ],
-    };
-  },
-};
+export function createGoogleProvider(deps: GoogleProviderDeps = {}): DiscoveryProvider {
+  const getConfig = deps.getConfig ?? loadGoogleConfig;
+  const fetchFn = deps.fetchFn ?? defaultFetch;
+  return {
+    key: 'google',
+    displayName: 'Google Programmable Search',
+    description:
+      'Official Google Custom Search JSON API. Requires your own Google API key + Programmable Search Engine ID (cx), added in Settings. Google has closed this API to new customers — existing customers only until January 1, 2027.',
+    termsNote:
+      'Google official pricing for existing customers: 100 queries/day free, then $5 per 1,000 (max 10,000/day). Verify current terms at developers.google.com/custom-search.',
+    isConfigured: () => getConfig() !== null,
+    async search(request) {
+      const config = getConfig();
+      if (!config) {
+        return {
+          candidates: [],
+          warnings: [
+            'Google provider is not configured. Add your Google API key and Search Engine ID in Settings. No live search was run and no results were invented.',
+          ],
+        };
+      }
+      const warnings: string[] = [];
+      const candidates: CandidateGroup[] = [];
+      const pages = [1, 11, 21];
+      for (const start of pages) {
+        if (candidates.length >= request.limit) break;
+        const url = new URL('https://www.googleapis.com/customsearch/v1');
+        url.searchParams.set('key', config.apiKey);
+        url.searchParams.set('cx', config.cx);
+        url.searchParams.set('q', request.query);
+        url.searchParams.set('num', '10');
+        url.searchParams.set('start', String(start));
+        const { signal, done } = withTimeoutSignal(12_000);
+        try {
+          const res = await fetchFn(url.toString(), { signal });
+          if (!res.ok) {
+            warnings.push(
+              res.status === 429
+                ? 'Google API quota/rate limit reached (HTTP 429). Wait for the daily reset or check your Google Cloud quota.'
+                : `Google API request failed with HTTP ${res.status}. Check the API key, Search Engine ID, and that the Custom Search API is enabled.`,
+            );
+            break;
+          }
+          const data = (await res.json()) as {
+            items?: { title?: string; link?: string; snippet?: string; cacheId?: string }[];
+          };
+          const items = Array.isArray(data.items) ? data.items : [];
+          for (const item of items) {
+            if (!item.link) continue;
+            candidates.push({
+              name: item.title?.trim() ? item.title.trim() : null,
+              url: item.link,
+              snippet: item.snippet ?? null,
+              sourceKey: 'google',
+              sourceResultId: item.cacheId ?? null,
+              observedAt: nowIso(),
+            });
+          }
+          if (items.length < 10) break;
+        } catch {
+          warnings.push('Google request failed (network error or timeout). No results were invented for this query.');
+          break;
+        } finally {
+          done();
+        }
+      }
+      return { candidates: candidates.slice(0, request.limit), warnings };
+    },
+  };
+}
+
+/**
+ * Google results via Serper.dev (third-party SERP API). Per Serper's official
+ * site (verified Dec 2026): 2,500 free queries, no credit card required;
+ * prepaid top-ups afterwards. Requires the user's own API key (Settings).
+ */
+export function createSerperProvider(
+  deps: { getConfig?: () => SerperConfig | null; fetchFn?: FetchFn } = {},
+): DiscoveryProvider {
+  const getConfig = deps.getConfig ?? loadSerperConfig;
+  const fetchFn = deps.fetchFn ?? defaultFetch;
+  return {
+    key: 'serper',
+    displayName: 'Google results via Serper',
+    description:
+      'Live Google search results through the Serper API. Requires your own Serper API key, added in Settings — new accounts get 2,500 free queries with no credit card (per serper.dev).',
+    termsNote: 'Serper prepaid top-ups after free queries (see serper.dev). Your key is sent only to serper.dev, directly from your browser.',
+    isConfigured: () => getConfig() !== null,
+    async search(request) {
+      const config = getConfig();
+      if (!config) {
+        return {
+          candidates: [],
+          warnings: [
+            'Serper provider is not configured. Add your Serper API key in Settings. No live search was run and no results were invented.',
+          ],
+        };
+      }
+      const { signal, done } = withTimeoutSignal(12_000);
+      try {
+        const res = await fetchFn('https://google.serper.dev/search', {
+          method: 'POST',
+          signal,
+          headers: {
+            'X-API-KEY': config.apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ q: request.query, num: Math.min(Math.max(request.limit, 1), 100) }),
+        });
+        if (!res.ok) {
+          const warning =
+            res.status === 429
+              ? 'Serper quota/rate limit reached (HTTP 429) — free queries or credits may be exhausted. Check your Serper dashboard.'
+              : res.status === 401 || res.status === 403
+                ? `Serper rejected the API key (HTTP ${res.status}). Copy a fresh key from your Serper dashboard into Settings.`
+                : `Serper request failed with HTTP ${res.status}.`;
+          return { candidates: [], warnings: [warning] };
+        }
+        const data = (await res.json()) as {
+          organic?: { title?: string; link?: string; snippet?: string }[];
+        };
+        const organic = Array.isArray(data.organic) ? data.organic : [];
+        return {
+          candidates: organic
+            .filter((item) => Boolean(item.link))
+            .map((item) => ({
+              name: item.title?.trim() ? item.title.trim() : null,
+              url: item.link as string,
+              snippet: item.snippet ?? null,
+              sourceKey: 'serper',
+              observedAt: nowIso(),
+            }))
+            .slice(0, request.limit),
+          warnings: [],
+        };
+      } catch {
+        return {
+          candidates: [],
+          warnings: ['Serper request failed (network error, timeout, or browser CORS block). No results were invented for this query.'],
+        };
+      } finally {
+        done();
+      }
+    },
+  };
+}
+
+export const googleSearchProvider: DiscoveryProvider = createGoogleProvider();
+export const serperSearchProvider: DiscoveryProvider = createSerperProvider();
 
 export const PROVIDERS: Record<string, DiscoveryProvider> = {
   [importProvider.key]: importProvider,
   [csvImportProvider.key]: csvImportProvider,
   [demoProvider.key]: demoProvider,
-  [externalSearchProvider.key]: externalSearchProvider,
+  [googleSearchProvider.key]: googleSearchProvider,
+  [serperSearchProvider.key]: serperSearchProvider,
 };
 
 export const providerList = (): DiscoveryProvider[] => Object.values(PROVIDERS);

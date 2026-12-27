@@ -58,12 +58,28 @@ synthetic fixtures: badged `DEMO`, hidden from results by default, and
 removable via *Clear demo data* without touching real records. Use demo
 mode to learn filters/jobs risk-free.
 
-## 6. Keyword search (not configured yet)
+## 6. Keyword search (your own free key)
 
-The keyword tab shows the exact planned queries and is disabled because no
-permitted search provider is configured in this static build. You can still
-type terms, preview queries, set filters, and save presets for later.
-See `docs/DATA_SOURCES.md` to enable a real source server-side.
+Live search needs a provider key that **you** own — the website itself has
+no key and invents nothing. Two options, both added in
+**Settings → Google search providers** and stored only in this browser:
+
+1. **Serper (recommended for new users, works today):** sign up at
+   serper.dev (2,500 free Google queries, no credit card), copy your API
+   key from the dashboard, paste it in Settings → Save Serper key.
+2. **Google Programmable Search (official API):** only usable if your
+   Google account already has the Custom Search JSON API enabled — Google
+   closed it to new customers (existing only until Jan 1, 2027). If you
+   have it: create your engine at Programmable Search Engine, enable the
+   API, restrict the key by HTTP referrer, paste API key + Search Engine
+   ID (cx) in Settings → Save Google key.
+
+Then: **Discover → Keyword search** → type keywords (one per line) → tick
+the configured source(s) → check the planned queries → **Start discovery**.
+Queries × sources = tasks, and each task spends your provider quota (the
+app shows quota errors as warnings, never fake results). Results land in
+Scan history, then in the Database — still with Unknown member counts and
+approval until you add evidence, because a search snippet proves neither.
 
 ## 7. Back up and delete
 

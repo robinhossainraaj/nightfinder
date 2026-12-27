@@ -43,6 +43,12 @@ import {
 import { groupsToCsv } from './lib/csv';
 import {
   configuredProviders,
+  loadGoogleConfig,
+  loadSerperConfig,
+  saveGoogleConfig,
+  saveSerperConfig,
+  type GoogleConfig,
+  type SerperConfig,
 } from './lib/providers';
 import Discover, { type DiscoverPreset } from './components/Discover';
 import Results from './components/Results';
@@ -148,6 +154,8 @@ export default function App() {
   const [prefs, setPrefs] = useState<UserPrefs>(initialPrefs);
   const [toasts, setToasts] = useState<UiToast[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [googleCfg, setGoogleCfg] = useState<GoogleConfig | null>(() => loadGoogleConfig());
+  const [serperCfg, setSerperCfg] = useState<SerperConfig | null>(() => loadSerperConfig());
   const [discoverPreset, setDiscoverPreset] = useState<DiscoverPreset | null>(null);
   const [drawerGroupId, setDrawerGroupId] = useState<string | null>(null);
 
@@ -323,8 +331,8 @@ export default function App() {
   );
 
   const handleStartKeyword = useCallback(
-    (terms: string, jobFilters: JobFilters) => {
-      const result = createKeywordJob(stateRef.current, terms, jobFilters);
+    (terms: string, jobFilters: JobFilters, sourceKeys: string[]) => {
+      const result = createKeywordJob(stateRef.current, terms, jobFilters, sourceKeys);
       if (result.error || !result.job) return result.error ?? 'Could not create keyword job.';
       setState(result.state);
       startJobAndWatch(result.job);
@@ -332,7 +340,6 @@ export default function App() {
     },
     [startJobAndWatch],
   );
-  void handleStartKeyword;
 
   const handleSaveSearch = useCallback(
     (input: { name: string; mode: 'keyword' | 'demo'; queryTerms: string[]; filters: JobFilters }) => {
@@ -542,6 +549,10 @@ export default function App() {
                 pushToast({ kind: 'success', text: 'Demo data cleared. Real records were not touched.' });
               }}
               onSaveSearch={handleSaveSearch}
+              googleConfigured={googleCfg !== null}
+              serperConfigured={serperCfg !== null}
+              onStartKeyword={handleStartKeyword}
+              onGoSettings={() => navigate('settings')}
               onToast={pushToast}
             />
           ) : null}
@@ -619,7 +630,10 @@ export default function App() {
             <Sources
               demoMode={state.demoMode}
               sourceHealth={state.sourceHealth}
+              googleConfigured={googleCfg !== null}
+              serperConfigured={serperCfg !== null}
               onToggleDemo={toggleDemo}
+              onGoSettings={() => navigate('settings')}
               onToast={pushToast}
             />
           ) : null}
@@ -645,6 +659,16 @@ export default function App() {
               }}
               onExportBackup={() => undefined}
               backupJson={JSON.stringify(state, null, 2)}
+              googleConfig={googleCfg}
+              serperConfig={serperCfg}
+              onSaveGoogle={(cfg) => {
+                saveGoogleConfig(cfg);
+                setGoogleCfg(loadGoogleConfig());
+              }}
+              onSaveSerper={(cfg) => {
+                saveSerperConfig(cfg);
+                setSerperCfg(loadSerperConfig());
+              }}
               onDeleteAllData={() => {
                 setState(emptyStore());
                 setSelectedJobId(null);

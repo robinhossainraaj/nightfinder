@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ThemeName } from '../App';
 import { APP_VERSION, PRODUCT_NAME, REPO_URL } from '../lib/config';
+import type { GoogleConfig, SerperConfig } from '../lib/providers';
 import { Alert, ConfirmModal, IconDownload, IconMoon, IconSun, IconTrash, downloadText } from './ui';
 import type { ToastMsg } from './GroupDrawer';
 
@@ -25,12 +26,50 @@ interface Props {
   onExportBackup: (json: string) => void;
   backupJson: string;
   onDeleteAllData: () => void;
+  googleConfig: GoogleConfig | null;
+  serperConfig: SerperConfig | null;
+  onSaveGoogle: (config: GoogleConfig | null) => void;
+  onSaveSerper: (config: SerperConfig | null) => void;
   onToast: (toast: ToastMsg) => void;
 }
 
 export default function SettingsView(props: Props) {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const prefs = props.prefs;
+  const [googleKey, setGoogleKey] = useState(props.googleConfig?.apiKey ?? '');
+  const [googleCx, setGoogleCx] = useState(props.googleConfig?.cx ?? '');
+  const [serperKey, setSerperKey] = useState(props.serperConfig?.apiKey ?? '');
+
+  const saveGoogle = () => {
+    if (!googleKey.trim() || !googleCx.trim()) {
+      props.onToast({ kind: 'error', text: 'Google needs both the API key and the Search Engine ID (cx).' });
+      return;
+    }
+    props.onSaveGoogle({ apiKey: googleKey, cx: googleCx });
+    props.onToast({ kind: 'success', text: 'Google provider configured in this browser. Keyword search is now enabled.' });
+  };
+
+  const clearGoogle = () => {
+    props.onSaveGoogle(null);
+    setGoogleKey('');
+    setGoogleCx('');
+    props.onToast({ kind: 'info', text: 'Google key removed from this browser.' });
+  };
+
+  const saveSerper = () => {
+    if (!serperKey.trim()) {
+      props.onToast({ kind: 'error', text: 'Paste your Serper API key first.' });
+      return;
+    }
+    props.onSaveSerper({ apiKey: serperKey });
+    props.onToast({ kind: 'success', text: 'Serper provider configured in this browser. Keyword search is now enabled.' });
+  };
+
+  const clearSerper = () => {
+    props.onSaveSerper(null);
+    setSerperKey('');
+    props.onToast({ kind: 'info', text: 'Serper key removed from this browser.' });
+  };
 
   return (
     <div>
@@ -123,6 +162,107 @@ export default function SettingsView(props: Props) {
           </div>
         </section>
 
+        <section className="card" aria-label="Google search providers" style={{ gridColumn: '1 / -1' }}>
+          <h3 style={{ marginTop: 0 }}>Google search providers (bring your own key)</h3>
+          <p className="small">
+            Keys you paste here are stored <strong>only in this browser</strong> and sent directly from your browser
+            to the provider. They are never committed to the GitHub repository, never baked into the site bundle,
+            and are not included in JSON backups. Anyone who can open this browser profile can read them — treat
+            them like passwords, and restrict your Google key by HTTP referrer (this site’s address) in Google Cloud.
+          </p>
+
+          <div className="row-between" style={{ marginTop: 14 }}>
+            <strong>Google Programmable Search (official Google API)</strong>
+            {props.googleConfig ? (
+              <span className="badge badge-success">Configured</span>
+            ) : (
+              <span className="badge badge-warning">Not configured</span>
+            )}
+          </div>
+          <div className="grid grid-2" style={{ marginTop: 10 }}>
+            <div className="field">
+              <label htmlFor="google-api-key">Google API key</label>
+              <input
+                id="google-api-key"
+                className="input"
+                type="password"
+                autoComplete="off"
+                placeholder="AIza…"
+                value={googleKey}
+                onChange={(e) => setGoogleKey(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="google-cx">Search Engine ID (cx)</label>
+              <input
+                id="google-cx"
+                className="input"
+                type="text"
+                autoComplete="off"
+                placeholder="0123456789abcdef:xyz…"
+                value={googleCx}
+                onChange={(e) => setGoogleCx(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="row">
+            <button type="button" className="btn btn-sm btn-primary" onClick={saveGoogle}>
+              Save Google key
+            </button>
+            <button type="button" className="btn btn-sm" onClick={clearGoogle} disabled={!props.googleConfig}>
+              Remove
+            </button>
+          </div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Verified against Google’s official docs (Dec 2026): the Custom Search JSON API is closed to new
+            customers — existing customers only until January 1, 2027 (100 free queries/day, then $5 per 1,000).
+            Create your engine at{' '}
+            <a href="https://programmablesearchengine.google.com/controlpanel/all" target="_blank" rel="noopener noreferrer">
+              Programmable Search Engine
+            </a>{' '}
+            (search the entire web), enable the Custom Search API, then paste key + cx here. Docs:{' '}
+            <a href="https://developers.google.com/custom-search/v1/overview" target="_blank" rel="noopener noreferrer">
+              developers.google.com/custom-search
+            </a>
+            .
+          </p>
+
+          <div className="row-between" style={{ marginTop: 20 }}>
+            <strong>Google results via Serper (works for new users)</strong>
+            {props.serperConfig ? (
+              <span className="badge badge-success">Configured</span>
+            ) : (
+              <span className="badge badge-warning">Not configured</span>
+            )}
+          </div>
+          <div className="field" style={{ marginTop: 10 }}>
+            <label htmlFor="serper-api-key">Serper API key</label>
+            <input
+              id="serper-api-key"
+              className="input"
+              type="password"
+              autoComplete="off"
+              placeholder="Paste your key from serper.dev dashboard"
+              value={serperKey}
+              onChange={(e) => setSerperKey(e.target.value)}
+            />
+          </div>
+          <div className="row">
+            <button type="button" className="btn btn-sm btn-primary" onClick={saveSerper}>
+              Save Serper key
+            </button>
+            <button type="button" className="btn btn-sm" onClick={clearSerper} disabled={!props.serperConfig}>
+              Remove
+            </button>
+          </div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Sign up at <a href="https://serper.dev/" target="_blank" rel="noopener noreferrer">serper.dev</a> —
+            new accounts get 2,500 free Google queries with no credit card (per Serper’s official site, verified
+            Dec 2026). Copy the API key from your dashboard and paste it above. After the free queries run out,
+            Serper uses prepaid top-ups; the app will show quota warnings instead of inventing results.
+          </p>
+        </section>
+
         <section className="card" aria-label="Your data">
           <h3 style={{ marginTop: 0 }}>Your data</h3>
           <dl className="kv">
@@ -194,7 +334,11 @@ export default function SettingsView(props: Props) {
             </div>
             <div>
               <dt>Live keyword search</dt>
-              <dd>Not configured — see Sources</dd>
+              <dd>
+                {props.googleConfig || props.serperConfig
+                  ? 'Enabled (your key in this browser)'
+                  : 'Add a Google or Serper key above'}
+              </dd>
             </div>
           </dl>
           <p className="small" style={{ marginTop: 10 }}>

@@ -5,7 +5,7 @@ import { LIMITS } from '../lib/config';
 import { buildPlannedQueries, normalizeTerms, validateMemberRange } from '../lib/query';
 import { parseImportCsv } from '../lib/csv';
 import { normalizeGroupUrl } from '../lib/url';
-import { configuredProviders, externalSearchProvider } from '../lib/providers';
+import { googleSearchProvider, serperSearchProvider } from '../lib/providers';
 import {
   Alert,
   IconDownload,
@@ -36,6 +36,10 @@ interface Props {
   onSeedDemo: () => void;
   onClearDemo: () => void;
   onSaveSearch: (input: { name: string; mode: 'keyword' | 'demo'; queryTerms: string[]; filters: JobFilters }) => string | undefined;
+  googleConfigured: boolean;
+  serperConfigured: boolean;
+  onStartKeyword: (terms: string, filters: JobFilters, sourceKeys: string[]) => string | undefined;
+  onGoSettings: () => void;
   onToast: (toast: ToastMsg) => void;
 }
 
@@ -203,6 +207,7 @@ export default function Discover(props: Props) {
   const [csvName, setCsvName] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [saveName, setSaveName] = useState('');
+  const [keywordSources, setKeywordSources] = useState<string[]>(['serper', 'google']);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -231,7 +236,11 @@ export default function Discover(props: Props) {
     return { ...parsed, duplicates, newRows: parsed.rows.length - duplicates };
   }, [csvText, props.existingCanonicals]);
 
-  const configured = configuredProviders(props.demoMode);
+  const effectiveSources = keywordSources.filter((k) =>
+    k === 'google' ? props.googleConfigured : props.serperConfigured,
+  );
+  const toggleSource = (key: string, checked: boolean) =>
+    setKeywordSources((s) => (checked ? [...new Set([...s, key])] : s.filter((x) => x !== key)));
   const importAcceptedCount = useMemo(() => {
     if (!importText.trim()) return 0;
     const seen = new Set<string>();
@@ -266,6 +275,20 @@ export default function Discover(props: Props) {
       return;
     }
     const error = props.onStartDemo(termsText, filters);
+    if (error) setLocalError(error);
+  };
+
+  const startKeyword = () => {
+    setLocalError(null);
+    if (rangeError) {
+      setLocalError(rangeError);
+      return;
+    }
+    if (effectiveSources.length === 0) {
+      setLocalError('No search source is configured. Add your Google or Serper API key in Settings first.');
+      return;
+    }
+    const error = props.onStartKeyword(termsText, filters, effectiveSources);
     if (error) setLocalError(error);
   };
 
@@ -315,8 +338,8 @@ export default function Discover(props: Props) {
     <div>
       <h2 className="page-title">Discover groups</h2>
       <p className="page-sub">
-        Import group URLs you already have, or run a clearly labeled demo discovery. Live keyword search needs a
-        permitted provider configured on a server — until then this screen will not pretend otherwise.
+        Import group URLs you already have, search live with your own Google or Serper API key (added in Settings),
+        or run a clearly labeled demo discovery.
       </p>
 
       <div style={{ marginTop: 18 }}>
@@ -454,45 +477,79 @@ export default function Discover(props: Props) {
             </div>
             <div>
               <div className="card">
-                <h3 style={{ marginTop: 0 }}>Sources</h3>
-                <div className="kv">
-                  <div>
-                    <dt>{externalSearchProvider.displayName}</dt>
-                    <dd>
-                      <span className="badge badge-warning">Not configured</span>
-                    </dd>
-                  </div>
-                  {configured.map((p) => (
-                    <div key={p.key}>
-                      <dt>{p.displayName}</dt>
-                      <dd>
+                <h3 style={{ marginTop: 0 }}>Search sources (your own key)</h3>
+                {[
+                  { provider: googleSearchProvider, ok: props.googleConfigured, hint: 'API key + Engine ID in Settings' },
+                  { provider: serperSearchProvider, ok: props.serperConfigured, hint: 'API key in Settings · 2,500 free queries' },
+                ].map(({ provider, ok, hint }) => (
+                  <label key={provider.key} className="check-row" style={{ opacity: ok ? 1 : 0.75 }}>
+                    <input
+                      type="checkbox"
+                      checked={keywordSources.includes(provider.key)}
+                      disabled={!ok}
+                      onChange={(e) => toggleSource(provider.key, e.target.checked)}
+                    />
+                    <span>
+                      {provider.displayName}{' '}
+                      {ok ? (
                         <span className="badge badge-success">Configured</span>
-                      </dd>
-                    </div>
-                  ))}
-                </div>
+                      ) : (
+                        <span className="badge badge-warning">Not configured</span>
+                      )}
+                    </span>
+                    <span className="hint">{hint}</span>
+                  </label>
+                ))}
                 <p className="small" style={{ marginTop: 10 }}>
-                  {externalSearchProvider.description} {externalSearchProvider.termsNote}
+                  {googleSearchProvider.description}
                 </p>
-                <p className="small">
-                  Your workspace is ready. Connect a permitted discovery source (see Sources &amp; Health and
-                  docs/DATA_SOURCES.md) or import group URLs to begin.
+                <p className="small">{serperSearchProvider.description}</p>
+                {!props.googleConfigured && !props.serperConfigured ? (
+                  <div style={{ marginTop: 12 }}>
+                    <Alert tone="warning" title="Add a free search key to enable live search">
+                      Serper gives new accounts 2,500 free Google queries with no credit card. Paste your key in
+                      Settings (stored only in this browser) and come back here — search enables instantly.
+                    </Alert>
+                    <div className="row" style={{ marginTop: 10 }}>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={props.onGoSettings}>
+                        Add API key in Settings
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                <p className="small muted" style={{ marginTop: 10 }}>
+                  Search results are discovery evidence from the provider at query time. They do not prove current
+                  visibility, exact member counts, or approval — those stay Unknown until observed.
                 </p>
               </div>
 
               <div className="card" style={{ marginTop: 16 }}>
-                <h3 style={{ marginTop: 0 }}>Planned queries ({planned.length})</h3>
+                <h3 style={{ marginTop: 0 }}>
+                  Planned queries ({planned.length}) · {effectiveSources.length} source(s) = {planned.length * effectiveSources.length} task(s)
+                </h3>
                 {planned.length > 0 ? (
                   <pre className="plan">{planned.join('\n')}</pre>
                 ) : (
-                  <p className="small">Enter keywords to preview the exact queries that would be submitted. Nothing is expanded silently.</p>
+                  <p className="small">Enter keywords to preview the exact queries that would be submitted to each selected source. Nothing is expanded silently.</p>
                 )}
                 <div className="row" style={{ marginTop: 12 }}>
-                  <button type="button" className="btn btn-primary" disabled aria-describedby="kw-disabled-reason">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={planned.length === 0 || effectiveSources.length === 0 || !!rangeError}
+                    aria-describedby="kw-disabled-reason"
+                    onClick={startKeyword}
+                  >
                     <IconSearch /> Start discovery
                   </button>
                   <span id="kw-disabled-reason" className="small">
-                    Disabled: no keyword source is configured in this build.
+                    {planned.length === 0
+                      ? 'Enter at least one keyword above.'
+                      : effectiveSources.length === 0
+                        ? 'No source configured — add a Google or Serper key in Settings.'
+                        : rangeError
+                          ? rangeError
+                          : `${planned.length} quer${planned.length === 1 ? 'y' : 'ies'} × ${effectiveSources.length} source(s). Each task spends provider quota.`}
                   </span>
                 </div>
                 <div className="row" style={{ marginTop: 14, alignItems: 'flex-end' }}>
