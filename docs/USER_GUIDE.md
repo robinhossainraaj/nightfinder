@@ -58,28 +58,21 @@ synthetic fixtures: badged `DEMO`, hidden from results by default, and
 removable via *Clear demo data* without touching real records. Use demo
 mode to learn filters/jobs risk-free.
 
-## 6. Keyword search (your own free key)
+## 6. Search on Google (no API key)
 
-Live search needs a provider key that **you** own — the website itself has
-no key and invents nothing. Two options, both added in
-**Settings → Google search providers** and stored only in this browser:
+**Discover → Search**
 
-1. **Serper (recommended for new users, works today):** sign up at
-   serper.dev (2,500 free Google queries, no credit card), copy your API
-   key from the dashboard, paste it in Settings → Save Serper key.
-2. **Google Programmable Search (official API):** only usable if your
-   Google account already has the Custom Search JSON API enabled — Google
-   closed it to new customers (existing only until Jan 1, 2027). If you
-   have it: create your engine at Programmable Search Engine, enable the
-   API, restrict the key by HTTP referrer, paste API key + Search Engine
-   ID (cx) in Settings → Save Google key.
+1. Type keywords, one per line.
+2. Pick **Facebook groups** (`site:facebook.com/groups`) or **Whole web**.
+3. Click a search result link — it opens google.com in a new tab. No API
+   key, no account, and the app never fetches Google for you.
+4. On Google, open the groups you want, copy their links, then paste them
+   in **Discover → Import** to save them. Records start with Unknown member
+   counts, visibility, and approval until you supply evidence.
 
-Then: **Discover → Keyword search** → type keywords (one per line) → tick
-the configured source(s) → check the planned queries → **Start discovery**.
-Queries × sources = tasks, and each task spends your provider quota (the
-app shows quota errors as warnings, never fake results). Results land in
-Scan history, then in the Database — still with Unknown member counts and
-approval until you add evidence, because a search snippet proves neither.
+You can save a search (name + optional filters) and reuse it from
+Collections later. Filters saved with a search or import apply in the
+Database view.
 
 ## 7. Back up and delete
 

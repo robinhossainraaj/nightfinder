@@ -20,7 +20,6 @@ import {
   createCsvImportJob,
   createDemoJob,
   createImportJob,
-  createKeywordJob,
   createCollection,
   createStorageAdapter,
   deleteCollection,
@@ -41,15 +40,7 @@ import {
   type ManualGroupInput,
 } from './lib/store';
 import { groupsToCsv } from './lib/csv';
-import {
-  configuredProviders,
-  loadGoogleConfig,
-  loadSerperConfig,
-  saveGoogleConfig,
-  saveSerperConfig,
-  type GoogleConfig,
-  type SerperConfig,
-} from './lib/providers';
+import { configuredProviders } from './lib/providers';
 import Discover, { type DiscoverPreset } from './components/Discover';
 import Results from './components/Results';
 import Overview from './components/Overview';
@@ -80,13 +71,13 @@ type View = 'overview' | 'discover' | 'results' | 'collections' | 'history' | 's
 const VIEWS: View[] = ['overview', 'discover', 'results', 'collections', 'history', 'sources', 'settings'];
 
 const VIEW_META: Record<View, { title: string; subtitle: string }> = {
-  overview: { title: 'Overview', subtitle: 'Saved groups, recent jobs, and what still needs verification.' },
-  discover: { title: 'Discover', subtitle: 'Import URLs, run demo discovery, or prepare a keyword search.' },
-  results: { title: 'Group database', subtitle: 'Filter, sort, export, and verify saved records.' },
-  collections: { title: 'Collections', subtitle: 'Named group lists and saved search presets.' },
-  history: { title: 'Scan history', subtitle: 'Job progress, per-source counts, warnings, and retries.' },
-  sources: { title: 'Sources & health', subtitle: 'Configured providers, tracked usage, and honest availability.' },
-  settings: { title: 'Settings', subtitle: 'Theme, defaults, demo mode, and your local data.' },
+  overview: { title: 'Overview', subtitle: 'Saved groups and recent jobs.' },
+  discover: { title: 'Discover', subtitle: 'Search Google for groups, import URLs, or try demo data.' },
+  results: { title: 'Group database', subtitle: 'Filter, verify, and export saved groups.' },
+  collections: { title: 'Collections', subtitle: 'Saved group lists and search presets.' },
+  history: { title: 'Scan history', subtitle: 'Import and demo job runs.' },
+  sources: { title: 'Sources', subtitle: 'Where records can come from.' },
+  settings: { title: 'Settings', subtitle: 'Theme, defaults, and local data.' },
 };
 
 const NAV_ITEMS: { view: View; label: string; Icon: ComponentType<{ size?: number }> }[] = [
@@ -95,7 +86,7 @@ const NAV_ITEMS: { view: View; label: string; Icon: ComponentType<{ size?: numbe
   { view: 'results', label: 'Group database', Icon: IconDatabase },
   { view: 'collections', label: 'Collections', Icon: IconLayers },
   { view: 'history', label: 'Scan history', Icon: IconHistory },
-  { view: 'sources', label: 'Sources & health', Icon: IconHealth },
+  { view: 'sources', label: 'Sources', Icon: IconHealth },
   { view: 'settings', label: 'Settings', Icon: IconSettings },
 ];
 
@@ -154,8 +145,6 @@ export default function App() {
   const [prefs, setPrefs] = useState<UserPrefs>(initialPrefs);
   const [toasts, setToasts] = useState<UiToast[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [googleCfg, setGoogleCfg] = useState<GoogleConfig | null>(() => loadGoogleConfig());
-  const [serperCfg, setSerperCfg] = useState<SerperConfig | null>(() => loadSerperConfig());
   const [discoverPreset, setDiscoverPreset] = useState<DiscoverPreset | null>(null);
   const [drawerGroupId, setDrawerGroupId] = useState<string | null>(null);
 
@@ -330,17 +319,6 @@ export default function App() {
     [startJobAndWatch],
   );
 
-  const handleStartKeyword = useCallback(
-    (terms: string, jobFilters: JobFilters, sourceKeys: string[]) => {
-      const result = createKeywordJob(stateRef.current, terms, jobFilters, sourceKeys);
-      if (result.error || !result.job) return result.error ?? 'Could not create keyword job.';
-      setState(result.state);
-      startJobAndWatch(result.job);
-      return undefined;
-    },
-    [startJobAndWatch],
-  );
-
   const handleSaveSearch = useCallback(
     (input: { name: string; mode: 'keyword' | 'demo'; queryTerms: string[]; filters: JobFilters }) => {
       const result = saveSearch(stateRef.current, input);
@@ -428,7 +406,7 @@ export default function App() {
           <span>
             <span className="brand-name">{PRODUCT_NAME}</span>
             <span className="brand-sub" style={{ display: 'block' }}>
-              Group discovery workspace
+              Group discovery
             </span>
           </span>
         </div>
@@ -452,12 +430,11 @@ export default function App() {
             {state.demoMode ? 'Demo mode on' : 'Local workspace'}
           </span>
           <span>
-            {availableSources} source(s) available · <span className="mono">v{APP_VERSION}</span>
+            {availableSources} source{availableSources === 1 ? '' : 's'} · <span className="mono">v{APP_VERSION}</span>
           </span>
           <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-            Source code & docs
+            GitHub
           </a>
-          <span className="muted">Storage: {adapter.label}</span>
         </div>
       </nav>
 
@@ -549,10 +526,6 @@ export default function App() {
                 pushToast({ kind: 'success', text: 'Demo data cleared. Real records were not touched.' });
               }}
               onSaveSearch={handleSaveSearch}
-              googleConfigured={googleCfg !== null}
-              serperConfigured={serperCfg !== null}
-              onStartKeyword={handleStartKeyword}
-              onGoSettings={() => navigate('settings')}
               onToast={pushToast}
             />
           ) : null}
@@ -630,10 +603,7 @@ export default function App() {
             <Sources
               demoMode={state.demoMode}
               sourceHealth={state.sourceHealth}
-              googleConfigured={googleCfg !== null}
-              serperConfigured={serperCfg !== null}
               onToggleDemo={toggleDemo}
-              onGoSettings={() => navigate('settings')}
               onToast={pushToast}
             />
           ) : null}
@@ -659,16 +629,6 @@ export default function App() {
               }}
               onExportBackup={() => undefined}
               backupJson={JSON.stringify(state, null, 2)}
-              googleConfig={googleCfg}
-              serperConfig={serperCfg}
-              onSaveGoogle={(cfg) => {
-                saveGoogleConfig(cfg);
-                setGoogleCfg(loadGoogleConfig());
-              }}
-              onSaveSerper={(cfg) => {
-                saveSerperConfig(cfg);
-                setSerperCfg(loadSerperConfig());
-              }}
               onDeleteAllData={() => {
                 setState(emptyStore());
                 setSelectedJobId(null);

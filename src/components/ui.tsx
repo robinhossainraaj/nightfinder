@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { ApprovalStatus, GroupRecord, JobStatus } from '../lib/types';
 import { APPROVAL_STATUS_LABELS, VISIBILITY_LABELS } from '../lib/evidence';
 
@@ -204,6 +204,41 @@ export function formatDateTime(iso: string | null): string {
 export function formatMemberCount(group: Pick<GroupRecord, 'memberCount' | 'memberCountType'>): string {
   if (group.memberCount === null || group.memberCountType === 'unknown') return 'Unknown';
   return `${group.memberCount.toLocaleString()}${group.memberCountType === 'approximate' ? ' ≈' : ''}`;
+}
+
+/** Click-bar selector: replaces native dropdowns. Click an option to select it. */
+export function ChipSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const labelId = useId();
+  return (
+    <div className="field" style={{ marginBottom: 0 }}>
+      <span className="field-label" id={labelId}>
+        {label}
+      </span>
+      <div className="chip-bar" role="group" aria-labelledby={labelId}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            className="chip-btn"
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function ConfirmModal({

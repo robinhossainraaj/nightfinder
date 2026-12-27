@@ -26,9 +26,8 @@ export function normalizeTerms(raw: string): { terms: string[]; truncated: numbe
 }
 
 /**
- * Transparent query plan: for each term we plan the term itself and, unless it
- * already scopes to Facebook groups, a site-scoped variant. The UI shows this
- * exact list before a job starts — nothing is expanded silently.
+ * Planned demo queries: each term plus a site-scoped variant unless the term
+ * already scopes to Facebook groups.
  */
 export function buildPlannedQueries(terms: string[]): string[] {
   const queries: string[] = [];
@@ -39,6 +38,23 @@ export function buildPlannedQueries(terms: string[]): string[] {
     }
   }
   return queries;
+}
+
+export type SearchScope = 'facebook' | 'web';
+
+/**
+ * Query for the Google search link. "Facebook groups" scopes to
+ * site:facebook.com/groups; "Whole web" uses the keyword as typed.
+ */
+export function googleSearchQuery(term: string, scope: SearchScope): string {
+  const t = term.trim();
+  if (scope === 'web') return t;
+  return /facebook\.com\/groups/i.test(t) ? t : `"${t}" site:facebook.com/groups`;
+}
+
+/** Plain link to Google results — no API key, no scraping, user opens it. */
+export function googleSearchUrl(query: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }
 
 export function validateMemberRange(

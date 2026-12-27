@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlannedQueries, normalizeTerms, validateMemberRange } from '../../src/lib/query';
+import {
+  buildPlannedQueries,
+  googleSearchQuery,
+  googleSearchUrl,
+  normalizeTerms,
+  validateMemberRange,
+} from '../../src/lib/query';
 import { LIMITS } from '../../src/lib/config';
 
 describe('normalizeTerms', () => {
@@ -9,7 +15,7 @@ describe('normalizeTerms', () => {
   });
 
   it('normalizes Unicode to NFC', () => {
-    const { terms } = normalizeTerms('café');
+    const { terms } = normalizeTerms('cafe\u0301');
     expect(terms).toEqual(['café']);
   });
 
@@ -22,12 +28,40 @@ describe('normalizeTerms', () => {
 });
 
 describe('buildPlannedQueries', () => {
-  it('adds a transparent site-scoped variant per term', () => {
+  it('adds a site-scoped variant per term', () => {
     expect(buildPlannedQueries(['baking'])).toEqual(['baking', '"baking" site:facebook.com/groups']);
   });
 
   it('does not double-scope an already scoped term', () => {
     expect(buildPlannedQueries(['"x" site:facebook.com/groups/y'])).toEqual(['"x" site:facebook.com/groups/y']);
+  });
+});
+
+describe('googleSearchQuery', () => {
+  it('scopes to facebook groups by default', () => {
+    expect(googleSearchQuery('gardening tools', 'facebook')).toBe('"gardening tools" site:facebook.com/groups');
+  });
+
+  it('does not double-scope an already scoped term', () => {
+    expect(googleSearchQuery('"x" site:facebook.com/groups/y', 'facebook')).toBe('"x" site:facebook.com/groups/y');
+  });
+
+  it('leaves the term plain on whole-web scope', () => {
+    expect(googleSearchQuery(' gardening tools ', 'web')).toBe('gardening tools');
+  });
+});
+
+describe('googleSearchUrl', () => {
+  it('builds a plain google.com search URL with the query encoded', () => {
+    expect(googleSearchUrl('"gardening" site:facebook.com/groups')).toBe(
+      'https://www.google.com/search?q=%22gardening%22%20site%3Afacebook.com%2Fgroups',
+    );
+  });
+
+  it('encodes unicode and special characters', () => {
+    const url = googleSearchUrl('café & tea?');
+    expect(url.startsWith('https://www.google.com/search?q=')).toBe(true);
+    expect(url).toContain(encodeURIComponent('café & tea?'));
   });
 });
 

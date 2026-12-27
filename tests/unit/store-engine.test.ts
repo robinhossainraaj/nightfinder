@@ -9,7 +9,6 @@ import {
   createCsvImportJob,
   createDemoJob,
   createImportJob,
-  createKeywordJob,
   deleteGroups,
   loadState,
   retryFailedTasks,
@@ -73,7 +72,7 @@ describe('import jobs', () => {
   });
 });
 
-describe('demo and keyword jobs stay honest', () => {
+describe('demo jobs stay honest', () => {
   it('demo discovery creates badged synthetic records only', async () => {
     const created = createDemoJob(emptyStore(), 'baking', filters);
     const state = await runJobToCompletion(created.state, created.job!.id);
@@ -81,17 +80,9 @@ describe('demo and keyword jobs stay honest', () => {
     expect(state.groups.every((g) => g.demo)).toBe(true);
     // Hidden by default filters; visible when showDemo is on.
     expect(applyFilters(state.groups, { ...defaultResultFilters(), publicOnly: false })).toHaveLength(0);
-    expect(applyFilters(state.groups, { ...defaultResultFilters(), publicOnly: false, showDemo: true }).length).toBe(state.groups.length);
-  });
-
-  it('unconfigured keyword provider fails visibly and invents nothing', async () => {
-    const before = emptyStore();
-    const created = createKeywordJob(before, 'gardening', filters);
-    const state = await runJobToCompletion(created.state, created.job!.id);
-    expect(state.groups).toHaveLength(0);
-    expect(state.jobs[0]?.status).toBe('failed');
-    expect(state.jobs[0]?.errors).toBeGreaterThan(0);
-    expect(state.jobs[0]?.tasks.every((t) => t.safeErrorCode === 'provider_not_configured')).toBe(true);
+    expect(
+      applyFilters(state.groups, { ...defaultResultFilters(), publicOnly: false, showDemo: true }).length,
+    ).toBe(state.groups.length);
   });
 
   it('cancelled queued jobs create no records', async () => {

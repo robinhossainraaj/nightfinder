@@ -28,8 +28,10 @@ pretending to work. The honest free-first choice for “a website on GitHub
 that actually runs” is the static profile, with the server seams kept:
 
 - `src/lib/providers.ts` — the spec’s `DiscoveryProvider` interface
-  (`isConfigured()` + `search()`), with working import/demo providers and a
-  deliberately unconfigured external provider.
+  (`isConfigured()` + `search()`), with import / CSV / demo providers only.
+- `src/lib/query.ts` — term normalization and `googleSearchUrl` /
+  `googleSearchQuery` for opening plain google.com searches in a new tab
+  (no API keys, no network calls).
 - `src/lib/store.ts` — pure store operations (`upsertCandidate`, evidence,
   jobs) that map 1:1 onto future repository functions over Postgres tables
   (`groups`, `discovery_jobs`, `discovery_tasks`, `group_observations`,
@@ -63,12 +65,13 @@ pure filter/sort module; both are designed to be lifted server-side.
 | --- | --- |
 | `src/lib/types.ts` | Domain types, store shape, filter defaults |
 | `src/lib/url.ts` | Facebook group URL validation/canonicalization, dedupe key |
-| `src/lib/query.ts` | Term normalization (NFC, dedupe, caps), transparent query plan |
+| `src/lib/query.ts` | Term normalization (NFC, dedupe, caps), Google search link + scope query builders |
 | `src/lib/filters.ts` | Record filtering (Unknown-safe), sorting, pagination |
 | `src/lib/evidence.ts` | Evidence validation rules, status derivation, staleness |
 | `src/lib/csv.ts` | Formula-safe CSV export, RFC-4180-ish import parser |
-| `src/lib/providers.ts` | Provider interface + import / CSV / demo / Google BYOK / Serper BYOK providers (keys in browser storage only) |
+| `src/lib/providers.ts` | Provider interface + import / CSV / demo providers (no API keys or network calls) |
 | `src/lib/demo-data.ts` | Synthetic fixtures (labeled, demo-only) |
 | `src/lib/store.ts` | Store operations, job engine, persistence adapters, stats |
+| `src/components/ui.tsx` | Shared UI: icons, badges, alerts, `ChipSelect` click-bar selector (no `<select>` dropdowns) |
 | `src/components/*` | Views: Overview, Discover, Results, Detail drawer, History, Collections, Sources, Settings |
 | `src/App.tsx` | Shell, hash routing, theme/prefs, engine driver, toasts |

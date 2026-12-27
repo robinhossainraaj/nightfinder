@@ -481,6 +481,56 @@ pre.plan {
 }
 .mobile-cards { display: none; }
 
+/* ---------- chip select (click bar instead of dropdown) ---------- */
+.chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chip-btn {
+  min-height: 40px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.chip-btn:hover { color: var(--text-primary); }
+.chip-btn[aria-pressed="true"] {
+  background: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  color: var(--accent-ink);
+}
+.chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- Google search result links (Discover) ---------- */
+.search-list { display: grid; gap: 8px; margin-top: 10px; }
+.search-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 46px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+.search-item:hover { border-color: var(--accent-cyan); text-decoration: none; }
+.search-item .mono { overflow-wrap: anywhere; }
+.search-item-go { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--accent-cyan); font-weight: 600; }
+.search-item-primary { background: var(--accent-cyan); border-color: var(--accent-cyan); color: var(--accent-ink); font-weight: 650; }
+.search-item-primary .search-item-go { color: var(--accent-ink); }
+.search-item-primary:hover { filter: brightness(1.08); }
+
+details.fold { margin-top: 14px; }
+details.fold > summary {
+  cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--text-secondary);
+  min-height: 40px; display: flex; align-items: center; gap: 6px;
+}
+details.fold[open] > summary { color: var(--text-primary); }
+details.fold > .fold-body { margin-top: 10px; }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1020px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

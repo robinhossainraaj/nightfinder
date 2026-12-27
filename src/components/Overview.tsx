@@ -1,7 +1,6 @@
 import type { DiscoveryJob, GroupRecord } from '../lib/types';
 import type { OverviewStats } from '../lib/store';
 import {
-  Alert,
   ApprovalBadge,
   DemoBadge,
   EmptyState,
@@ -25,7 +24,6 @@ export default function Overview({
   stats,
   jobs,
   verificationNeeded,
-  demoMode,
   onNewDiscovery,
   onOpenGroup,
   onViewJob,
@@ -35,80 +33,53 @@ export default function Overview({
 
   return (
     <div>
-      <div className="row-between">
-        <div>
-          <h2 className="page-title">Overview</h2>
-          <p className="page-sub">
-            Your saved group database at a glance. Every number is derived from records stored in this browser —
-            nothing is estimated or invented.
-          </p>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={onNewDiscovery}>
-          <IconPlus /> New discovery
-        </button>
-      </div>
-
-      {demoMode ? (
-        <div style={{ marginTop: 16 }}>
-          <Alert tone="demo" title="Demo mode is on">
-            Synthetic demo records are badged and excluded from the counts below unless labeled. Turn demo mode off in
-            Settings when you no longer need them.
-          </Alert>
-        </div>
-      ) : null}
-
       {isEmpty ? (
-        <div style={{ marginTop: 16 }}>
-          <EmptyState
-            title="No groups saved yet"
-            action={
-              <button type="button" className="btn btn-primary" onClick={onNewDiscovery}>
-                Import your first group URL
-              </button>
-            }
-          >
-            Your workspace is ready. Connect a permitted discovery source under Sources &amp; Health, import group
-            URLs, or enable demo mode to explore with synthetic data. Counts stay at zero until real records exist.
-          </EmptyState>
-        </div>
+        <EmptyState
+          title="No groups saved yet"
+          action={
+            <button type="button" className="btn btn-primary" onClick={onNewDiscovery}>
+              <IconPlus /> Find groups
+            </button>
+          }
+        >
+          Search on Google in Discover and import the group links, or turn on demo mode to explore.
+        </EmptyState>
       ) : (
-        <div className="grid grid-4" style={{ marginTop: 16 }}>
+        <div className="grid grid-4">
           <div className="card stat-card">
             <div className="stat-label">Saved groups</div>
             <div className="stat-value">{stats.savedGroups}</div>
             <div className="stat-hint">
-              Real records stored locally{stats.demoGroups > 0 ? ` · +${stats.demoGroups} demo` : ''}
+              Real records{stats.demoGroups > 0 ? ` · +${stats.demoGroups} demo` : ''}
             </div>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Checked in last 30 days</div>
+            <div className="stat-label">Checked recently</div>
             <div className="stat-value">{stats.checkedRecently}</div>
-            <div className="stat-hint">Based on last-checked / last-seen dates</div>
+            <div className="stat-hint">Last 30 days</div>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Verification needed</div>
+            <div className="stat-label">Needs verification</div>
             <div className="stat-value">{stats.verificationNeeded}</div>
-            <div className="stat-hint">Post approval still Unknown</div>
+            <div className="stat-hint">Post approval Unknown</div>
           </div>
           <div className="card stat-card">
-            <div className="stat-label">Sources available</div>
+            <div className="stat-label">Sources</div>
             <div className="stat-value">{stats.availableSources}</div>
-            <div className="stat-hint">Configured providers in this build</div>
+            <div className="stat-hint">Available now</div>
           </div>
         </div>
       )}
 
       <div className="grid grid-2" style={{ marginTop: 16 }}>
         <section className="card" aria-label="Recent discovery jobs">
-          <div className="row-between">
-            <h3 style={{ margin: 0 }}>Recent discovery jobs</h3>
-          </div>
+          <h3 style={{ marginTop: 0 }}>Recent jobs</h3>
           {jobs.length === 0 ? (
-            <p className="small" style={{ marginTop: 10 }}>
-              No jobs yet. Import jobs and demo jobs will appear here with per-source counts and warnings.
+            <p className="small" style={{ margin: 0 }}>
+              No jobs yet.
             </p>
           ) : (
-            <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+            <div style={{ display: 'grid', gap: 10 }}>
               {jobs.slice(0, 5).map((job) => (
                 <div key={job.id} className="row-between" style={{ borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
                   <div>
@@ -117,13 +88,11 @@ export default function Overview({
                       <span className="mono">{job.kind}</span>
                     </div>
                     <div className="small" style={{ marginTop: 4 }}>
-                      {formatDateTime(job.createdAt)} · {job.uniqueGroupsFound} unique group(s) ·{' '}
-                      {job.candidatesFound} candidate(s)
-                      {job.queryTerms.length > 0 ? ` · “${job.queryTerms.slice(0, 2).join('”, “')}”` : ''}
+                      {formatDateTime(job.createdAt)} · {job.uniqueGroupsFound} group(s)
                     </div>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={() => onViewJob(job.id)}>
-                    View job
+                    View
                   </button>
                 </div>
               ))}
@@ -133,7 +102,7 @@ export default function Overview({
 
         <section className="card" aria-label="Needs verification">
           <div className="row-between">
-            <h3 style={{ margin: 0 }}>Verification needed</h3>
+            <h3 style={{ margin: 0 }}>Needs verification</h3>
             {verificationNeeded.length > 0 ? (
               <button type="button" className="btn btn-sm btn-ghost" onClick={onGoResults}>
                 Open database
@@ -141,10 +110,8 @@ export default function Overview({
             ) : null}
           </div>
           {verificationNeeded.length === 0 ? (
-            <p className="small" style={{ marginTop: 10 }}>
-              {isEmpty
-                ? 'Nothing to verify yet — records appear here after import.'
-                : 'Every saved real record has post-approval evidence recorded. Unknown stays Unknown until evidence exists.'}
+            <p className="small" style={{ marginTop: 10, marginBottom: 0 }}>
+              {isEmpty ? 'Nothing to verify yet.' : 'Every real record has post-approval evidence.'}
             </p>
           ) : (
             <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
@@ -169,9 +136,8 @@ export default function Overview({
               ))}
             </div>
           )}
-          <p className="small" style={{ marginTop: 10 }}>
-            {stats.unknownMemberCounts} record(s) have unknown member counts and {stats.unknownVisibility} have
-            unknown visibility. Unknown is shown as-is, never as zero.
+          <p className="small" style={{ marginTop: 10, marginBottom: 0 }}>
+            {stats.unknownMemberCounts} unknown member count(s) · {stats.unknownVisibility} unknown visibility
           </p>
         </section>
       </div>

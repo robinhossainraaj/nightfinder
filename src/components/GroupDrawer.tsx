@@ -17,6 +17,7 @@ import { STALE_EVIDENCE_DAYS } from '../lib/config';
 import {
   Alert,
   ApprovalBadge,
+  ChipSelect,
   DemoBadge,
   IconBookmark,
   IconCheck,
@@ -30,6 +31,35 @@ import {
   formatMemberCount,
 } from './ui';
 import type { EvidenceInput, GroupPatch } from '../lib/store';
+
+const APPROVAL_TYPE_OPTIONS: { value: ApprovalType; label: string }[] = [
+  { value: 'post', label: 'Post approval' },
+  { value: 'membership', label: 'Membership approval' },
+];
+
+const STATUS_OPTIONS: { value: EvidenceRecord['status']; label: string }[] = (
+  Object.keys(APPROVAL_STATUS_LABELS) as EvidenceRecord['status'][]
+).map((s) => ({ value: s, label: APPROVAL_STATUS_LABELS[s] }));
+
+const EVIDENCE_SHORT: Record<string, string> = {
+  observed_setting: 'Observed setting',
+  observed_posts: 'Recent posts',
+  admin_statement: 'Admin statement',
+  member_report: 'Member report',
+  other: 'Other',
+};
+
+const EVIDENCE_TYPE_OPTIONS: { value: string; label: string }[] = EVIDENCE_TYPES.map((t) => ({
+  value: t.value as string,
+  label: EVIDENCE_SHORT[t.value] ?? t.label,
+}));
+
+const CONFIDENCE_OPTIONS: { value: Confidence; label: string }[] = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+  { value: 'unknown', label: 'Unknown' },
+];
 
 export interface ToastMsg {
   kind: 'info' | 'success' | 'error';
@@ -176,7 +206,7 @@ export default function GroupDrawer({
           </div>
         ) : (
           <p className="small" style={{ marginTop: 8 }}>
-            No evidence recorded yet. Status stays Unknown until someone records what they actually observed.
+            No evidence yet — status stays Unknown.
           </p>
         )}
       </div>
@@ -206,7 +236,7 @@ export default function GroupDrawer({
         {group.demo ? (
           <div style={{ marginTop: 14 }}>
             <Alert tone="demo" title="Synthetic demo record">
-              This record comes from demo fixtures. It is not a live Facebook group and proves nothing about any real group.
+              Fixture data, not a real Facebook group.
             </Alert>
           </div>
         ) : null}
@@ -301,13 +331,9 @@ export default function GroupDrawer({
             <IconCheck /> {group.reviewed ? 'Reviewed' : 'Mark as reviewed'}
           </button>
         </div>
-        <p className="small" style={{ marginTop: 8 }}>
-          “Mark checked now” records that you looked at this record today. It does not verify any Facebook setting by itself.
-        </p>
-
         <h3 style={{ marginTop: 24 }}>Approval evidence</h3>
         <p className="small">
-          Membership approval and post approval are separate. A public group listing proves neither. Status only changes when evidence is recorded below.
+          Membership and post approval are separate. A public listing proves neither — status changes only when you record evidence.
         </p>
         <div className="grid" style={{ marginTop: 12 }}>
           {renderApprovalBlock('membership', group.membershipApproval)}
@@ -315,55 +341,23 @@ export default function GroupDrawer({
         </div>
 
         <form onSubmit={submitEvidence} style={{ marginTop: 18 }} noValidate>
-          <h3>Add verification evidence</h3>
+          <h3>Add evidence</h3>
           <p className="small">
-            Record only what you actually observed, and the date you observed it. “Verified” requires direct observation of the setting, high confidence, and a note of at least 20 characters.
+            Record only what you observed. “Verified” needs direct observation, high confidence, and a 20+ character note.
           </p>
+          <div className="grid grid-2" style={{ marginBottom: 12 }}>
+            <ChipSelect label="Approval type" value={approvalType} options={APPROVAL_TYPE_OPTIONS} onChange={setApprovalType} />
+            <ChipSelect label="Outcome" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+            <ChipSelect label="Evidence type" value={evidenceType} options={EVIDENCE_TYPE_OPTIONS} onChange={setEvidenceType} />
+            <ChipSelect label="Confidence" value={confidence} options={CONFIDENCE_OPTIONS} onChange={setConfidence} />
+          </div>
           <div className="grid grid-2">
-            <div className="field">
-              <label htmlFor="ev-type-approval">Approval type</label>
-              <select id="ev-type-approval" className="input" value={approvalType} onChange={(e) => setApprovalType(e.target.value as ApprovalType)}>
-                <option value="post">Post approval</option>
-                <option value="membership">Membership approval</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="ev-status">Outcome</label>
-              <select id="ev-status" className="input" value={status} onChange={(e) => setStatus(e.target.value as EvidenceRecord['status'])}>
-                {(Object.keys(APPROVAL_STATUS_LABELS) as EvidenceRecord['status'][]).map((s) => (
-                  <option key={s} value={s}>
-                    {APPROVAL_STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="ev-evidence-type">Evidence type</label>
-              <select id="ev-evidence-type" className="input" value={evidenceType} onChange={(e) => setEvidenceType(e.target.value)}>
-                {EVIDENCE_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="ev-confidence">Confidence</label>
-              <select id="ev-confidence" className="input" value={confidence} onChange={(e) => setConfidence(e.target.value as Confidence)}>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-                <option value="unknown">Unknown</option>
-              </select>
-            </div>
             <div className="field">
               <label htmlFor="ev-checked">Date checked</label>
               <input id="ev-checked" type="date" className="input" value={checkedAt} onChange={(e) => setCheckedAt(e.target.value)} required />
             </div>
             <div className="field">
-              <label htmlFor="ev-expires">
-                Recheck after <span className="hint">(optional)</span>
-              </label>
+              <label htmlFor="ev-expires">Recheck after</label>
               <input id="ev-expires" type="date" className="input" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
             </div>
           </div>
@@ -412,16 +406,12 @@ export default function GroupDrawer({
 
         {collections.length > 0 ? (
           <div className="row" style={{ marginTop: 16, alignItems: 'flex-end' }}>
-            <div className="field" style={{ marginBottom: 0, flex: 1, minWidth: 180 }}>
-              <label htmlFor="add-collection">Add to collection</label>
-              <select id="add-collection" className="input" value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
-                {collections.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ChipSelect
+              label="Add to collection"
+              value={collectionId}
+              options={collections.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={setCollectionId}
+            />
             <button
               type="button"
               className="btn btn-sm"
@@ -475,7 +465,7 @@ export default function GroupDrawer({
               Save metadata
             </button>
             <p className="small" style={{ marginTop: 8 }}>
-              Member count and visibility are not editable here — they come from observations. Use “Mark checked now” plus evidence notes to date your checks.
+              Member count and visibility come from observations, not this form.
             </p>
           </div>
         </details>

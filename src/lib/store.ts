@@ -160,31 +160,8 @@ export function createDemoJob(
   return { state: next, job, plannedQueries: queries };
 }
 
-export const KEYWORD_SOURCE_KEYS = ['google', 'serper'] as const;
-
-export function createKeywordJob(
-  state: StoreState,
-  rawTerms: string,
-  filters: JobFilters,
-  sourceKeys: string[] = ['serper', 'google'],
-): { state: StoreState; job?: DiscoveryJob; error?: string; plannedQueries: string[] } {
-  const { terms } = normalizeTerms(rawTerms);
-  if (terms.length === 0) return { state, error: 'Enter at least one keyword.', plannedQueries: [] };
-  const sources = [...new Set(sourceKeys)].filter((k) =>
-    (KEYWORD_SOURCE_KEYS as readonly string[]).includes(k),
-  );
-  if (sources.length === 0) {
-    return { state, error: 'Select at least one search source (Google or Serper).', plannedQueries: [] };
-  }
-  const queries = buildPlannedQueries(terms);
-  const next = clone(state);
-  const jobId = newId();
-  const tasks = queries.flatMap((q) => sources.map((s) => makeTask(jobId, s, q)));
-  const job = makeJob('keyword', terms, filters, sources, tasks);
-  job.id = jobId;
-  next.jobs = [job, ...next.jobs];
-  return { state: next, job, plannedQueries: queries };
-}
+// Keyword search opens google.com in the browser (see Discover) — no
+// automated provider, no API key. Found URLs are saved via import jobs.
 
 /* ------------------------------------------------------------------ */
 /* Job engine: one task per step so the UI can show progress/cancel    */

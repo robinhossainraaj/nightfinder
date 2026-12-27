@@ -15,8 +15,8 @@ import { applyFilters, countActiveFilters, paginate, sortGroups } from '../lib/f
 import { groupsToCsv } from '../lib/csv';
 import { APPROVAL_STATUS_LABELS } from '../lib/evidence';
 import {
-  Alert,
   ApprovalBadge,
+  ChipSelect,
   ConfirmModal,
   DemoBadge,
   EmptyState,
@@ -51,12 +51,43 @@ interface Props {
   defaultPageSize?: number;
 }
 
-const APPROVAL_OPTIONS: ('any' | ApprovalStatus)[] = [
-  'any',
-  'verified_auto_approval',
-  'likely_auto_approval',
-  'unknown',
-  'not_auto_approval',
+const APPROVAL_OPTIONS: { value: 'any' | ApprovalStatus; label: string }[] = [
+  { value: 'any', label: 'Any' },
+  { value: 'verified_auto_approval', label: 'Verified' },
+  { value: 'likely_auto_approval', label: 'Likely' },
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'not_auto_approval', label: 'Not auto' },
+];
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'firstDiscovered', label: 'Discovered' },
+  { value: 'name', label: 'Name' },
+  { value: 'memberCount', label: 'Members' },
+  { value: 'lastChecked', label: 'Last checked' },
+];
+
+const DIR_OPTIONS: { value: SortDir; label: string }[] = [
+  { value: 'desc', label: 'Desc' },
+  { value: 'asc', label: 'Asc' },
+];
+
+const PAGE_SIZE_OPTIONS = ['10', '25', '50', '100'].map((n) => ({ value: n, label: n }));
+
+const ACTIVITY_OPTIONS: { value: ResultFilters['activity']; label: string }[] = [
+  { value: 'any', label: 'Any' },
+  { value: 'recent', label: 'Last 30 days' },
+  { value: 'stale', label: 'Stale' },
+];
+
+const VISIBILITY_OPTIONS: { value: Visibility; label: string }[] = [
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'public', label: 'Public' },
+  { value: 'private', label: 'Private' },
+];
+
+const COUNT_TYPE_OPTIONS: { value: MemberCountType; label: string }[] = [
+  { value: 'approximate', label: 'Approximate' },
+  { value: 'exact', label: 'Exact' },
 ];
 
 export default function Results(props: Props) {
@@ -139,7 +170,7 @@ export default function Results(props: Props) {
     const countRaw = mCount.trim();
     const parsedCount = countRaw === '' ? null : Number(countRaw);
     if (countRaw !== '' && (!Number.isInteger(parsedCount) || (parsedCount ?? -1) < 0)) {
-      setMError('Member count must be a non-negative integer, or left blank for Unknown.');
+      setMError('Member count must be a non-negative integer, or blank for Unknown.');
       return;
     }
     const error = props.onAddManual({
@@ -156,7 +187,7 @@ export default function Results(props: Props) {
       setMError(error);
       return;
     }
-    props.onToast({ kind: 'success', text: 'Group saved. New records start with Unknown approval until you record evidence.' });
+    props.onToast({ kind: 'success', text: 'Group saved.' });
     setMUrl('');
     setMName('');
     setMCount('');
@@ -209,30 +240,32 @@ export default function Results(props: Props) {
     chips.push({ label: `Discovered ${filters.dateFrom || '…'} to ${filters.dateTo || '…'}`, clear: () => patch({ dateFrom: '', dateTo: '' }) });
   }
 
+  const collectionOptions = [
+    { value: '', label: 'All' },
+    ...collections.map((c) => ({ value: c.id, label: `${c.name} (${c.groupIds.length})` })),
+  ];
+  const effectiveBulkCollection = bulkCollection || collections[0]?.id || '';
+
   return (
     <div>
       <div className="row-between">
-        <div>
-          <h2 className="page-title">Group database</h2>
-          <p className="page-sub">
-            {filtered.length} unique record(s) match. {unknownCounts} with unknown member count, {unknownVisibility} with
-            unknown visibility. Demo records: {demoInStore} stored.
-          </p>
-        </div>
+        <p className="small" style={{ margin: 0 }}>
+          {filtered.length} of {groups.length} groups · {unknownCounts} unknown members · {unknownVisibility} unknown
+          visibility{demoInStore > 0 ? ` · ${demoInStore} demo stored` : ''}
+        </p>
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => exportCsv(sorted, 'filtered')} disabled={sorted.length === 0}>
-            <IconDownload /> Export filtered CSV
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => exportCsv(sorted, 'filtered')} disabled={sorted.length === 0}>
+            <IconDownload /> Export CSV
           </button>
-          <button type="button" className="btn" onClick={() => setShowManual((v) => !v)} aria-expanded={showManual}>
-            <IconPlus /> Add group manually
+          <button type="button" className="btn btn-sm" onClick={() => setShowManual((v) => !v)} aria-expanded={showManual}>
+            <IconPlus /> Add group
           </button>
         </div>
       </div>
 
       {showManual ? (
         <form className="card" onSubmit={submitManual} style={{ marginTop: 16 }} noValidate>
-          <h3 style={{ marginTop: 0 }}>Add one group manually</h3>
-          <p className="small">Only record metadata you actually observed. Blank member count stays Unknown.</p>
+          <h3 style={{ marginTop: 0 }}>Add group manually</h3>
           <div className="grid grid-2">
             <div className="field">
               <label htmlFor="m-url">Group URL *</label>
@@ -242,26 +275,13 @@ export default function Results(props: Props) {
               <label htmlFor="m-name">Group name</label>
               <input id="m-name" className="input" value={mName} onChange={(e) => setMName(e.target.value)} />
             </div>
-            <div className="field">
-              <label htmlFor="m-vis">Visibility</label>
-              <select id="m-vis" className="input" value={mVisibility} onChange={(e) => setMVisibility(e.target.value as Visibility)}>
-                <option value="unknown">Unknown</option>
-                <option value="public">Public (I observed it)</option>
-                <option value="private">Private (I observed it)</option>
-              </select>
-            </div>
-            <div className="grid grid-2" style={{ gap: 10 }}>
+            <ChipSelect label="Visibility" value={mVisibility} options={VISIBILITY_OPTIONS} onChange={setMVisibility} />
+            <div className="field-row">
               <div className="field">
                 <label htmlFor="m-count">Member count</label>
                 <input id="m-count" className="input" type="number" min={0} inputMode="numeric" value={mCount} onChange={(e) => setMCount(e.target.value)} placeholder="Blank = Unknown" />
               </div>
-              <div className="field">
-                <label htmlFor="m-count-type">Count type</label>
-                <select id="m-count-type" className="input" value={mCountType} onChange={(e) => setMCountType(e.target.value as MemberCountType)}>
-                  <option value="approximate">Approximate</option>
-                  <option value="exact">Exact</option>
-                </select>
-              </div>
+              <ChipSelect label="Count type" value={mCountType} options={COUNT_TYPE_OPTIONS} onChange={setMCountType} />
             </div>
             <div className="field">
               <label htmlFor="m-category">Category</label>
@@ -283,7 +303,7 @@ export default function Results(props: Props) {
               {mError}
             </div>
           ) : null}
-          <div className="row" style={{ marginTop: 10 }}>
+          <div className="row" style={{ marginTop: 6 }}>
             <button type="submit" className="btn btn-primary">
               Save group
             </button>
@@ -296,66 +316,45 @@ export default function Results(props: Props) {
 
       <div className="card" style={{ marginTop: 16 }}>
         <div className="toolbar">
-          <div className="field" style={{ flex: '1 1 240px' }}>
-            <label htmlFor="db-search">Search saved records</label>
-            <input id="db-search" className="input" type="search" value={filters.searchText} onChange={(e) => patch({ searchText: e.target.value })} placeholder="Name, URL, category, tags…" />
+          <div className="field" style={{ flex: '1 1 220px' }}>
+            <label htmlFor="db-search">Search</label>
+            <input id="db-search" className="input" type="search" value={filters.searchText} onChange={(e) => patch({ searchText: e.target.value })} placeholder="Name, URL, category, tag…" />
           </div>
-          <div className="field">
-            <label htmlFor="db-approval">Approval evidence</label>
-            <select id="db-approval" className="input" value={filters.approvalStatus} onChange={(e) => patch({ approvalStatus: e.target.value as ResultFilters['approvalStatus'] })}>
-              {APPROVAL_OPTIONS.map((o) => (
-                <option key={o} value={o}>
-                  {o === 'any' ? 'Any' : APPROVAL_STATUS_LABELS[o]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="db-collection">Collection</label>
-            <select id="db-collection" className="input" value={filters.collectionId ?? ''} onChange={(e) => patch({ collectionId: e.target.value || null })}>
-              <option value="">All records</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.groupIds.length})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
+          <div className="field" style={{ flex: '0 1 140px' }}>
             <label htmlFor="db-tag">Tag</label>
-            <input id="db-tag" className="input" value={filters.tag} onChange={(e) => patch({ tag: e.target.value })} placeholder="Exact tag" />
+            <input id="db-tag" className="input" value={filters.tag} onChange={(e) => patch({ tag: e.target.value })} placeholder="Any" />
           </div>
-          <div className="field">
-            <label htmlFor="db-sort">Sort by</label>
-            <select
-              id="db-sort"
-              className="input"
-              value={sortKey}
-              onChange={(e) => setSortKey(e.target.value as SortKey)}
-            >
-              <option value="firstDiscovered">Discovery date</option>
-              <option value="name">Group name</option>
-              <option value="memberCount">Member count</option>
-              <option value="lastChecked">Last checked</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="db-dir">Direction</label>
-            <select id="db-dir" className="input" value={sortDir} onChange={(e) => setSortDir(e.target.value as SortDir)}>
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="db-pagesize">Rows per page</label>
-            <select id="db-pagesize" className="input" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
-              {[10, 25, 50, 100].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ChipSelect label="Sort by" value={sortKey} options={SORT_OPTIONS} onChange={setSortKey} />
+          <ChipSelect label="Order" value={sortDir} options={DIR_OPTIONS} onChange={setSortDir} />
+          <ChipSelect
+            label="Per page"
+            value={String(pageSize)}
+            options={PAGE_SIZE_OPTIONS}
+            onChange={(v) => setPageSize(Number(v))}
+          />
+        </div>
+
+        <div className="toolbar" style={{ marginTop: 14 }}>
+          <ChipSelect
+            label="Approval evidence"
+            value={filters.approvalStatus}
+            options={APPROVAL_OPTIONS}
+            onChange={(v) => patch({ approvalStatus: v })}
+          />
+          {collections.length > 0 ? (
+            <ChipSelect
+              label="Collection"
+              value={filters.collectionId ?? ''}
+              options={collectionOptions}
+              onChange={(v) => patch({ collectionId: v || null })}
+            />
+          ) : null}
+          <ChipSelect
+            label="Activity"
+            value={filters.activity}
+            options={ACTIVITY_OPTIONS}
+            onChange={(v) => patch({ activity: v })}
+          />
         </div>
 
         <div className="row" style={{ marginTop: 12 }}>
@@ -372,13 +371,18 @@ export default function Results(props: Props) {
             <input type="checkbox" checked={filters.reviewedOnly} onChange={(e) => patch({ reviewedOnly: e.target.checked })} /> Reviewed
           </label>
           <label className="check-row" style={{ minHeight: 38 }}>
-            <input type="checkbox" checked={filters.showDemo} onChange={(e) => patch({ showDemo: e.target.checked })} /> Show demo records
-            {demoInStore > 0 ? <span className="hint">{demoInStore} stored</span> : null}
+            <input type="checkbox" checked={filters.showDemo} onChange={(e) => patch({ showDemo: e.target.checked })} /> Show demo
+          </label>
+          <label className="check-row" style={{ minHeight: 38 }}>
+            <input type="checkbox" checked={filters.includeUnknownCounts} onChange={(e) => patch({ includeUnknownCounts: e.target.checked })} /> Include unknown counts
+          </label>
+          <label className="check-row" style={{ minHeight: 38 }}>
+            <input type="checkbox" checked={filters.exactOnlyCounts} onChange={(e) => patch({ exactOnlyCounts: e.target.checked })} /> Exact counts only
           </label>
         </div>
 
-        <div className="grid grid-3" style={{ marginTop: 10, gap: 10 }}>
-          <div className="field" style={{ marginBottom: 0 }}>
+        <div className="field-row" style={{ marginTop: 10 }}>
+          <div className="field">
             <label htmlFor="db-min">Min members</label>
             <input
               id="db-min"
@@ -391,7 +395,7 @@ export default function Results(props: Props) {
               onChange={(e) => patch({ minMembers: e.target.value.trim() === '' ? null : Math.trunc(Number(e.target.value)) || 0 })}
             />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
+          <div className="field">
             <label htmlFor="db-max">Max members</label>
             <input
               id="db-max"
@@ -404,40 +408,22 @@ export default function Results(props: Props) {
               onChange={(e) => patch({ maxMembers: e.target.value.trim() === '' ? null : Math.trunc(Number(e.target.value)) || 0 })}
             />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="db-activity">Activity</label>
-            <select id="db-activity" className="input" value={filters.activity} onChange={(e) => patch({ activity: e.target.value as ResultFilters['activity'] })}>
-              <option value="any">Any</option>
-              <option value="recent">Recent only (30 days)</option>
-              <option value="stale">Stale / never checked</option>
-            </select>
+          <div className="field">
+            <label htmlFor="db-country">Country / region</label>
+            <input id="db-country" className="input" value={filters.country} onChange={(e) => patch({ country: e.target.value })} placeholder="Any" />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="db-country">Country / region text</label>
-            <input id="db-country" className="input" value={filters.country} onChange={(e) => patch({ country: e.target.value })} />
+          <div className="field">
+            <label htmlFor="db-language">Language</label>
+            <input id="db-language" className="input" value={filters.language} onChange={(e) => patch({ language: e.target.value })} placeholder="Any" />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="db-language">Language text</label>
-            <input id="db-language" className="input" value={filters.language} onChange={(e) => patch({ language: e.target.value })} />
+          <div className="field">
+            <label htmlFor="db-from">Discovered from</label>
+            <input id="db-from" className="input" type="date" value={filters.dateFrom} onChange={(e) => patch({ dateFrom: e.target.value })} />
           </div>
-          <div className="grid grid-2" style={{ gap: 10 }}>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="db-from">Discovered from</label>
-              <input id="db-from" className="input" type="date" value={filters.dateFrom} onChange={(e) => patch({ dateFrom: e.target.value })} />
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="db-to">Discovered to</label>
-              <input id="db-to" className="input" type="date" value={filters.dateTo} onChange={(e) => patch({ dateTo: e.target.value })} />
-            </div>
+          <div className="field">
+            <label htmlFor="db-to">Discovered to</label>
+            <input id="db-to" className="input" type="date" value={filters.dateTo} onChange={(e) => patch({ dateTo: e.target.value })} />
           </div>
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <label className="check-row" style={{ minHeight: 38 }}>
-            <input type="checkbox" checked={filters.includeUnknownCounts} onChange={(e) => patch({ includeUnknownCounts: e.target.checked })} /> Include unknown member counts
-          </label>
-          <label className="check-row" style={{ minHeight: 38 }}>
-            <input type="checkbox" checked={filters.exactOnlyCounts} onChange={(e) => patch({ exactOnlyCounts: e.target.checked })} /> Exact counts only
-          </label>
         </div>
 
         {chips.length > 0 ? (
@@ -451,7 +437,7 @@ export default function Results(props: Props) {
               </span>
             ))}
             <button type="button" className="btn btn-sm btn-ghost" onClick={clearFilters}>
-              Clear all filters{activeCount > 0 ? ` (${activeCount})` : ''}
+              Clear all{activeCount > 0 ? ` (${activeCount})` : ''}
             </button>
           </div>
         ) : null}
@@ -459,18 +445,18 @@ export default function Results(props: Props) {
 
       {selectedExisting.length > 0 ? (
         <div className="card" style={{ marginTop: 16 }} aria-label="Bulk actions">
-          <div className="row">
-            <strong>{selectedExisting.length} selected</strong>
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <strong style={{ alignSelf: 'center' }}>{selectedExisting.length} selected</strong>
             <button type="button" className="btn btn-sm" onClick={() => exportCsv(groups.filter((g) => selectedExisting.includes(g.id)), 'selected')}>
-              <IconDownload /> Export selected
+              <IconDownload /> Export
             </button>
             <button type="button" className="btn btn-sm" onClick={() => { props.onBulkPatch(selectedExisting, { bookmarked: true }); props.onToast({ kind: 'success', text: 'Bookmarked selected groups.' }); }}>
               <IconBookmark /> Bookmark
             </button>
             <button type="button" className="btn btn-sm" onClick={() => { props.onBulkPatch(selectedExisting, { reviewed: true }); props.onToast({ kind: 'success', text: 'Marked selected groups as reviewed.' }); }}>
-              Mark reviewed
+              Reviewed
             </button>
-            <div className="field" style={{ marginBottom: 0, flex: '0 1 170px' }}>
+            <div className="field" style={{ marginBottom: 0, flex: '0 1 150px' }}>
               <label htmlFor="bulk-tag">Add tag</label>
               <input id="bulk-tag" className="input" value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} placeholder="tag" />
             </div>
@@ -481,30 +467,26 @@ export default function Results(props: Props) {
               onClick={() => {
                 props.onBulkPatch(selectedExisting, { addTag: bulkTag.trim() });
                 setBulkTag('');
-                props.onToast({ kind: 'success', text: 'Tag added to selected groups.' });
+                props.onToast({ kind: 'success', text: 'Tag added.' });
               }}
             >
               Apply tag
             </button>
             {collections.length > 0 ? (
               <>
-                <div className="field" style={{ marginBottom: 0, flex: '0 1 190px' }}>
-                  <label htmlFor="bulk-collection">Collection</label>
-                  <select id="bulk-collection" className="input" value={bulkCollection} onChange={(e) => setBulkCollection(e.target.value)}>
-                    {collections.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <ChipSelect
+                  label="Collection"
+                  value={effectiveBulkCollection}
+                  options={collections.map((c) => ({ value: c.id, label: c.name }))}
+                  onChange={setBulkCollection}
+                />
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={!bulkCollection}
+                  disabled={!effectiveBulkCollection}
                   onClick={() => {
-                    props.onAddToCollection(bulkCollection, selectedExisting);
-                    props.onToast({ kind: 'success', text: 'Selected groups added to collection.' });
+                    props.onAddToCollection(effectiveBulkCollection, selectedExisting);
+                    props.onToast({ kind: 'success', text: 'Added to collection.' });
                   }}
                 >
                   Add to collection
@@ -512,15 +494,12 @@ export default function Results(props: Props) {
               </>
             ) : null}
             <button type="button" className="btn btn-sm btn-danger" onClick={() => setConfirmDelete(true)}>
-              <IconTrash /> Delete selected
+              <IconTrash /> Delete
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelected([])}>
-              Clear selection
+              Clear
             </button>
           </div>
-          <p className="small" style={{ marginTop: 8 }}>
-            Bulk actions only change your local records. They never join groups or post to Facebook.
-          </p>
         </div>
       ) : null}
 
@@ -530,19 +509,17 @@ export default function Results(props: Props) {
             title="No groups saved yet"
             action={
               <button type="button" className="btn btn-primary" onClick={props.onGoDiscover}>
-                <IconPlus /> Import your first group URL
+                <IconPlus /> Find groups
               </button>
             }
           >
-            Your workspace is ready. Import group URLs in Discover, add one manually above, or load the labeled demo
-            dataset to explore filters. Nothing is invented: empty stays empty.
+            Search on Google in Discover and import the group links, or add one manually.
           </EmptyState>
         ) : filtered.length === 0 ? (
           <EmptyState title="No groups match these filters" action={<button type="button" className="btn" onClick={clearFilters}>Clear filters</button>}>
             <span>
-              Try widening the member range or including records with unknown counts. Note: “Public only” excludes
-              Unknown visibility, and demo records stay hidden unless “Show demo records” is on.
-              {demoInStore > 0 && !filters.showDemo ? ' Demo records exist in storage — turn on “Show demo records” to include them.' : ''}
+              Try widening the member range or including unknown counts.
+              {demoInStore > 0 && !filters.showDemo ? ' Demo records are stored — turn on “Show demo” to see them.' : ''}
             </span>
           </EmptyState>
         ) : (
@@ -673,7 +650,7 @@ export default function Results(props: Props) {
 
             <div className="pagination" style={{ marginTop: 14 }}>
               <span className="small">
-                Page {safePage} of {pageCount} · {sorted.length} record(s)
+                Page {safePage} of {pageCount} · {sorted.length} group(s)
               </span>
               <button type="button" className="btn btn-sm" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
                 Previous
@@ -686,15 +663,6 @@ export default function Results(props: Props) {
         )}
       </div>
 
-      {filters.publicOnly && !filters.includeUnknownVisibility ? (
-        <div style={{ marginTop: 14 }}>
-          <Alert tone="info">
-            “Public only” is on: Unknown-visibility records are hidden. Imported records start as Unknown, so turn on
-            “Include unknown visibility” to review them before you have observed their visibility.
-          </Alert>
-        </div>
-      ) : null}
-
       {confirmDelete ? (
         <ConfirmModal
           title={`Delete ${selectedExisting.length} group(s)?`}
@@ -704,13 +672,10 @@ export default function Results(props: Props) {
             props.onDeleteGroups(selectedExisting);
             setSelected([]);
             setConfirmDelete(false);
-            props.onToast({ kind: 'success', text: 'Selected groups deleted (including their evidence and history).' });
+            props.onToast({ kind: 'success', text: 'Selected groups deleted.' });
           }}
         >
-          <p>
-            This removes the records, their evidence, and their observation history from this browser. Export a CSV
-            first if you need a backup. Nothing is deleted on Facebook.
-          </p>
+          <p>Removes the records, their evidence, and their history from this browser. No undo.</p>
         </ConfirmModal>
       ) : null}
     </div>
